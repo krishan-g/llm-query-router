@@ -23,8 +23,11 @@ from torch import nn
 ROOT = Path(__file__).parent / 'results'
 OUT = ROOT / 'mlp'
 SEED = 0
-SPLIT = {'train': 0.6, 'val': 0.2, 'test': 0.2}
+SPLIT = {'train': 0.8, 'val': 0.1, 'test': 0.1}
 EMBED_MODEL = 'sentence-transformers/all-MiniLM-L6-v2'
+# Frozen sentence encoders to compare
+ENCODERS = {'minilm': (EMBED_MODEL, 'embeddings.npz'),
+            'bge': ('BAAI/bge-large-en-v1.5', 'embeddings_bge.npz')}
 
 MODELS = ['llama-8b', 'llama-70b'] # cheapest to most expensive
 TARGET_GAP, TARGET_COST = 3.0, 0.40
@@ -59,19 +62,35 @@ def query_text(r):
 
 def splits(df):
     """
-    Return each question's split (train / val / test). Saved to results/splits.csv.
+    Return each question's split (train / val / test), stratified by dataset. Saved to results/splits.csv.
+
+    Built in two seeded stages so the 80/10/10 split reuses the earlier 60/20/20 one: the old train
+    questions stay in train, and the old val + test questions are shuffled, half joining train and
+    the rest split evenly into val and test. The prompted router was run on the old val + test
+    questions, so it covers every new val and test question without new API calls.
     """
-    path = ROOT / 'splits.csv'
-    if not path.exists():
-        rng = np.random.default_rng(SEED)
-        rows = []
-        for _, g in df.groupby('dataset'):
-            n = len(g)
-            n_train, n_val = round(n * SPLIT['train']), round(n * SPLIT['val'])
-            names = ['train'] * n_train + ['val'] * n_val + ['test'] * (n - n_train - n_val)
-            rows += list(zip(g.index[rng.permutation(n)], names))
-        pd.DataFrame(rows, columns=['qid', 'split']).to_csv(path, index=False)
-    return pd.read_csv(path).set_index('qid')
+    rng = np.random.default_rng(SEED)
+    old = []
+    for _, g in df.groupby('dataset'):
+        n = len(g)
+        n_train, n_val = round(n * 0.6), round(n * 0.2)
+        names = ['train'] * n_train + ['val'] * n_val + ['test'] * (n - n_train - n_val)
+        old += list(zip(g.index[rng.permutation(n)], names))
+    old = pd.DataFrame(old, columns=['qid', 'split']).set_index('qid').split
+
+    rng = np.random.default_rng(SEED)
+    split = old.copy()
+    for _, g in df.groupby('dataset'):
+        n = len(g)
+        n_val = round(n * SPLIT['val'])
+        n_test = n - round(n * SPLIT['train']) - n_val
+        pool = old.loc[g.index][lambda s: s != 'train'].index
+        pool = pool[rng.permutation(len(pool))]
+        split[pool] = 'train'
+        split[pool[:n_val]] = 'val'
+        split[pool[n_val:n_val + n_test]] = 'test'
+    split.to_frame().reset_index().to_csv(ROOT / 'splits.csv', index=False)
+    return split.to_frame()
 
 
 def latencies():
@@ -83,18 +102,22 @@ def latencies():
     return lat
 
 
-def embeddings(df):
+def embeddings(df, encoder='minilm'):
     """
-    Return one 384-dimensional embedding per question. Cached in results/embeddings.npz.
+    Return one embedding per question from a frozen encoder in ENCODERS (384 numbers for MiniLM,
+    1024 for BGE-large). Cached in results/ under the encoder's file name.
     """
-    path = ROOT / 'embeddings.npz'
+    name, file = ENCODERS[encoder]
+    path = ROOT / file
     if path.exists():
         z = np.load(path, allow_pickle=True)
         cached = dict(zip(z['qid'], z['X']))
         if set(df.index) <= set(cached):
             return np.stack([cached[q] for q in df.index])
     from sentence_transformers import SentenceTransformer
-    X = SentenceTransformer(EMBED_MODEL, device='cpu').encode(df['text'].tolist(), batch_size=64)
+    device = 'mps' if torch.backends.mps.is_available() else 'cpu'
+    X = SentenceTransformer(name, device=device).encode(df['text'].tolist(), batch_size=32,
+                                                        normalize_embeddings=True, show_progress_bar=True)
     np.savez(path, qid=df.index.to_numpy(dtype=object), X=X)
     return X
 
