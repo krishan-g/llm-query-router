@@ -1,8 +1,13 @@
 openai
 datasets
+numpy
 pandas
 math-verify
 matplotlib
 sentence-transformers
 torch
 scikit-learn
+huggingface_hub
+transformers
+sentencepiece
+protobuf

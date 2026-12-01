@@ -1,0 +1,100 @@
+{
+  "feature": "hidden",
+  "split_sizes": {
+    "train": 13626,
+    "val": 1703,
+    "test": 1703
+  },
+  "hyperparameters": {
+    "hidden": 32,
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "dropout": 0.3
+  },
+  "router_cost_frac": 0.027725656253994965,
+  "test_auroc_cheap_head": 0.7955075904741348,
+  "test_auroc_expensive_head": 0.7768009861827512,
+  "test_auroc_only_expensive_solves_gain": 0.6933104631217839,
+  "baselines_test": {
+    "always_cheapest": {
+      "task_acc": 0.3981209630064592,
+      "cost_frac": 0.15148292753421347,
+      "routing_acc": 0.6576629477392836,
+      "latency_s": 14.52665306187628,
+      "under_routed": 0.34233705226071637,
+      "over_routed": 0.0,
+      "none_solve_sent_expensive": 0.0,
+      "frac_llama-8b": 1.0,
+      "frac_llama-70b": 0.0
+    },
+    "always_most_expensive": {
+      "task_acc": 0.7087492660011744,
+      "cost_frac": 1.0,
+      "routing_acc": 0.34233705226071637,
+      "latency_s": 21.4269766834156,
+      "under_routed": 0.0,
+      "over_routed": 0.3981209630064592,
+      "none_solve_sent_expensive": 0.2595419847328244,
+      "frac_llama-8b": 0.0,
+      "frac_llama-70b": 1.0
+    },
+    "oracle": {
+      "task_acc": 0.7404580152671756,
+      "cost_frac": 0.4433496117179831,
+      "routing_acc": 1.0,
+      "latency_s": 15.29138217487548,
+      "under_routed": 0.0,
+      "over_routed": 0.0,
+      "none_solve_sent_expensive": 0.0,
+      "frac_llama-8b": 0.6576629477392836,
+      "frac_llama-70b": 0.34233705226071637
+    }
+  },
+  "mlp_test_at_t_star": {
+    "task_acc": 0.6893716970052848,
+    "cost_frac": 0.9508536139398862,
+    "routing_acc": 0.4738696418085731,
+    "latency_s": 20.394139330999153,
+    "under_routed": 0.022313564298297124,
+    "over_routed": 0.2554315913094539,
+    "none_solve_sent_expensive": 0.24838520258367586,
+    "frac_llama-8b": 0.17615971814445097,
+    "frac_llama-70b": 0.823840281855549,
+    "t": 0.64,
+    "acc_gap_pts": 1.9377568995889605,
+    "meets_target": false
+  },
+  "mlp_gain_rule_test_at_t_star": {
+    "task_acc": 0.6893716970052848,
+    "cost_frac": 0.9268322353190427,
+    "routing_acc": 0.47798003523194366,
+    "latency_s": 20.56586839866886,
+    "under_routed": 0.024662360540223135,
+    "over_routed": 0.28185554903112153,
+    "none_solve_sent_expensive": 0.21550205519671167,
+    "frac_llama-8b": 0.1849677040516735,
+    "frac_llama-70b": 0.8150322959483265,
+    "t": 0.18,
+    "acc_gap_pts": 1.9377568995889605,
+    "meets_target": false
+  },
+  "mlp_cost_aware_rule_test_at_t_star": {
+    "task_acc": 0.6723429242513213,
+    "cost_frac": 0.8174541414809157,
+    "routing_acc": 0.41045214327657076,
+    "latency_s": 20.01974426151396,
+    "under_routed": 0.040516735173223725,
+    "over_routed": 0.361714621256606,
+    "none_solve_sent_expensive": 0.18731650029359953,
+    "frac_llama-8b": 0.1491485613623018,
+    "frac_llama-70b": 0.8508514386376982,
+    "t": 0.18,
+    "acc_gap_pts": 3.6406341749853133,
+    "meets_target": false
+  },
+  "mlp_test_mean_gap_to_oracle_curve": 0.15844823299940175,
+  "mlp_gain_rule_test_mean_gap_to_oracle_curve": 0.1172491168730998,
+  "mlp_cost_aware_rule_test_mean_gap_to_oracle_curve": 0.10189115241841148,
+  "random_test_mean_gap_to_oracle_curve": 0.12857620139315606,
+  "length_test_mean_gap_to_oracle_curve": 0.13656811239662217
+}

@@ -3,5 +3,6 @@
 __pycache__/
 .DS_Store
 run.log
-results/hidden_llama8b.npz
-results/.cache/
+features/hidden_llama8b.npz
+features/.cache/
+data/samples_*.jsonl

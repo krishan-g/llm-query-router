@@ -1,7 +1,7 @@
 """Pilot: oracle headroom for Llama 3.1 8B vs Llama 3.3 70B on MATH and MMLU-Pro.
-Queries both models on every MATH and MMLU-Pro test question (resuming from results/*.jsonl),
+Queries both models on every MATH and MMLU-Pro test question (resuming from data/*.jsonl),
 grades them, prints the oracle headroom table from the proposal, and writes
-results/labels.csv, the training table for the linear and MLP probes.
+data/labels.csv, the training table for the linear and MLP probes.
 """
 import json
 import os
@@ -15,14 +15,14 @@ from datasets import concatenate_datasets, load_dataset
 from math_verify import parse, verify
 from openai import OpenAI
 
-ROOT = Path(__file__).parent / 'results'
+ROOT = Path(__file__).resolve().parent.parent / 'data'
 ROOT.mkdir(exist_ok=True)
-DEEPINFRA_API_KEY = "ASDASD"
+DEEPINFRA_API_KEY = os.environ.get('DEEPINFRA_API_KEY', '')   # read from the environment (.env), not hardcoded
 SEED = 0
 MAX_TOKENS = 2048
 MAX_WORKERS = 32
 
-# DeepInfra model id and UsD per 1M input tokens USD per 1M output tokens
+# DeepInfra model id and USD per 1M input tokens USD per 1M output tokens
 MODELS = {
     'llama-8b':  ('meta-llama/Meta-Llama-3.1-8B-Instruct', 0.02, 0.03),
     'llama-70b': ('meta-llama/Llama-3.3-70B-Instruct',     0.10, 0.32),
@@ -54,7 +54,7 @@ def load_questions():
     return pd.read_csv(qpath).set_index('qid')
 
 
-# prompt takes rwo and returns a prompt to be sent to model
+# prompt takes row and returns a prompt to be sent to model
 def prompt(r):
     if r.dataset == 'math':
         return (f"Solve this problem. Reason briefly, then put the final answer on the last line "
@@ -87,7 +87,6 @@ def grade(r, text):
 def ask(client, key, r):
     # API call and Runs in a worker thread
     mid, pin, pout = MODELS[key]
-    mid, pin, pout = MODELS[key]
     t0 = time.time()
     # builds the prompt and sends it to the model
     resp = client.chat.completions.create(model=mid, messages=[{'role': 'user', 'content': prompt(r)}],temperature=0, max_tokens=MAX_TOKENS)
@@ -111,7 +110,7 @@ def run(client, key, Q):
     else:
         # start with no completed IDs for a new results file
         done = set()
-    # collect questions tha still need a response
+    # collect questions that still need a response
     todo = []
     for q in Q.index:
         if q not in done:

@@ -4,8 +4,8 @@
 # echo=True returns the log-prob of every prompt token, so appending "Yes" or "No" after the
 # assistant header gives log P(Yes | question) and log P(No | question). P(correct) is the softmax
 # of the two. That is 4 prefill calls per question (2 models x 2 answers), all counted as router cost.
-# Runs on the val and test splits only (nothing is trained) and writes results/prompted.jsonl,
-# resuming from it if interrupted. `python prompted_router.py test` scores 16 questions and prints them.
+# Runs on the val and test splits only (nothing is trained) and writes data/prompted.jsonl,
+# resuming from it if interrupted. `python -m router.prompted_router test` scores 16 questions and prints them.
 import json
 import math
 import sys
@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 from openai import OpenAI
 
-from pilot import DEEPINFRA_API_KEY, MODELS, ROOT, load_questions
+from .pilot import DEEPINFRA_API_KEY, MODELS, ROOT, load_questions
 
 ROUTER = 'llama-8b'            # which candidate acts as the router; its tokens count as router cost
 MAX_WORKERS = 32
