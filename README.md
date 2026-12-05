@@ -50,7 +50,7 @@ At this threshold the router sends 85% of questions to the 70B, since t is picke
 
 ## Web demo
 
-https://llm-query-router.vercel.app replays the routers on the 1,703 test questions in the browser: the accuracy-vs-cost curve with a threshold slider, a UMAP map of the questions, and per-question routing. It is a static site in `web/` (`index.html`, `router.js` with the same routing and scoring as `router/common.py`, and `questions.json` with each router's saved test predictions). To run it locally, use `python -m http.server -d web 8000` and open http://localhost:8000 (opening `index.html` directly won't load the data). To redeploy, run `npx vercel --prod` from `web/`.
+https://llm-query-router.vercel.app replays the routers on the 1,703 test questions in the browser: the accuracy-vs-cost curve with a threshold slider, a UMAP map of the questions, and per-question routing.
 
 ## Repository layout
 
@@ -67,9 +67,8 @@ router/                all the code (a Python package)
   finetune_encoder.py    fine-tuned DeBERTa-v3-base router (GPU)
   mlp_probe.py           MLP probe on a frozen representation
   linear_probe.py        linear probe on a frozen representation
-web/                   the web demo (static site, see above)
-report/                the final report (report.tex, report.pdf, figures/) and umap_figure.py
-slides/                the presentation slides
+report/
+  umap_figure.py         UMAP figure of the test questions used in the report
 notebooks/
   full_demo.ipynb        walkthrough of the final results
   pilot_demo.ipynb       the 400-question pilot (kept as a record, doesn't run anymore)
