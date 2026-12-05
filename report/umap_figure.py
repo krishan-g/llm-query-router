@@ -3,13 +3,16 @@ UMAP of the test questions' representations.
 
 Two columns (MiniLM sentence embeddings, 8B layer-24 hidden states) and two rows. The top row colors
 each question by which model solves it, the bottom row by dataset, so the reader can see that the
-clusters are datasets and subjects rather than outcome groups. Writes results/figures/umap_embeddings.png.
+clusters are datasets and subjects rather than outcome groups. Writes results/figures/umap_embeddings.png
+and prints, for the hidden-state map, what each of its three islands contains (k-means on the 2-D
+projection), which is where the cluster numbers in the failure analysis come from.
 
     PYTHONPATH=. python report/umap_figure.py
 """
 import numpy as np
 import pandas as pd
 import umap
+from sklearn.cluster import KMeans
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -67,3 +70,15 @@ fig.suptitle('Test questions (n = 1,703) projected to two dimensions with UMAP',
 fig.tight_layout(rect=(0, 0, 1, 0.96))
 fig.savefig(OUT, bbox_inches='tight')
 print('saved', OUT)
+
+# What is in each island of the hidden-state map. Three clusters on the 2-D projection: one is MATH,
+# the other two split MMLU-Pro into calculation-heavy and verbal subjects.
+labels = KMeans(3, n_init=10, random_state=SEED).fit_predict(proj[1])
+only70 = group == 'Only 70B solves'
+print('\nHidden-state map, k-means with 3 clusters on the projection:')
+for k in np.argsort([-np.mean(dataset[labels == k] == 'MATH') for k in range(3)]):
+    m = labels == k
+    subj = pd.Series(te.subject[m & (dataset == 'MMLU-Pro')]).value_counts().head(5)
+    print(f'  cluster of {m.sum()} questions: {np.mean(dataset[m] == "MATH"):.0%} MATH, '
+          f'{only70[m].mean():.0%} only-70B; top MMLU-Pro subjects: '
+          + ', '.join(f'{s} {n}' for s, n in subj.items()))
