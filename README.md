@@ -4,27 +4,53 @@ COMP 345 term project. A router looks at each question before it gets answered a
 
 Group members: Krishan Gupta (NetID: kg78), Connor Batsell (NetID: cb155)
 
+Web demo: https://llm-query-router.vercel.app
+
 ## Quick start
+
+We used Python 3.11.
 
 ```
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python results.py              # prints every table in the report (~3 min, no API calls)
-python predict.py              # routes a random test question (inference demo)
+python results.py              # prints every table in the report (~3 min)
+python predict.py              # routes a random test question (inference demo, a few seconds)
 ```
 
-The first time you run `results.py` it downloads the 8B hidden states (~560 MB) from [Hugging Face](https://huggingface.co/datasets/krishan-g/llm-router-hidden-states). `python results.py --plot` also saves the main accuracy-vs-cost figure to `results/figures/`.
+Neither `results.py` nor `predict.py` needs an API key, a GPU, or a Hugging Face account. All the model answers and router outputs they use are already saved in the repo. The first time you run either one it downloads the 8B hidden states (~560 MB) from [Hugging Face](https://huggingface.co/datasets/krishan-g/llm-router-hidden-states) into `features/`, which is a public dataset so no login is needed. `python results.py --plot` also saves the main accuracy-vs-cost figure to `results/figures/`.
 
 ## Inference demo
 
 ```
-python predict.py "What is the derivative of x^3?"   # route a new question (MiniLM probe)
-python predict.py --qid mmlupro_123                  # route a dataset question with the hidden-state
+python predict.py                                    # route a random test question
+python predict.py --qid mmlupro_9131                 # route a dataset question with the hidden-state
                                                      # probe, MiniLM probe, and fine-tuned DeBERTa,
                                                      # and show what each model actually did
+python predict.py "What is the derivative of x^3?"   # route a new question (MiniLM probe only)
 ```
 
-For each router it shows what all three routing rules (threshold, gain, cost-aware) would pick, using the thresholds picked on val.
+For each router it shows P(8B right), P(70B right), and what all three routing rules (threshold, gain, cost-aware) would pick, using the thresholds picked on val. Question ids are in `data/questions.csv`, and `data/splits.csv` says which split each one is in. New text only goes through the MiniLM probe, since the hidden-state probe needs the 8B and DeBERTa needs its fine-tuned weights. The first time you route new text it downloads MiniLM (~90 MB).
+
+## Examples: when routing works and when it fails
+
+Every test question falls in one of four groups depending on which models got it right, and the router can send it to either model, so there are eight outcomes. Below is one test question for each, routed by our best router (MLP probe on the 8B hidden states, cost-aware rule, t picked on val). "How often" is the share of all 1,703 test questions that end up in that outcome with this router. Run the command to see the full question and what every router and rule decides.
+
+| Group (share of test) | Sent to | Outcome | How often | Example | Command |
+|---|---|---|---|---|---|
+| Both right (36.6%) | 8B | Right at the cheap price, the best case | 3.2% | "What is three fifth of 100?" P(8B right) is 0.99 | `python predict.py --qid mmlupro_6234` |
+| Both right | 70B | Right, but paid for the 70B when the 8B was enough (over-routed) | 33.4% | "If x - 3 = 6, what is the value of x?" The 8B looks fine (0.96), but the 70B answer is predicted to be cheap, so the cost-aware rule pays for it | `python predict.py --qid mmlupro_4674` |
+| Only 70B right (34.2%) | 70B | Right, the case routing is for | 30.2% | "Find the generator for the finite field Z_11." P(8B right) 0.40, P(70B right) 0.77 | `python predict.py --qid mmlupro_9131` |
+| Only 70B right | 8B | Wrong (under-routed) | 4.1% | A Green's Theorem line integral. The probe expects the 70B to help (0.19 vs 0.77), but predicts its answer will cost 3.4x the average extra, so the cost-aware rule keeps the 8B | `python predict.py --qid mmlupro_9253` |
+| Only 8B right (3.2%) | 8B | Right | 0.4% | A multiple-choice question about what neural networks can do. P(8B right) is 0.85 | `python predict.py --qid mmlupro_742` |
+| Only 8B right | 70B | Wrong, and paid more for it | 2.8% | "How many arithmetic sequences of consecutive odd integers sum to 240?" Looks hard for the 8B (0.10), but the 8B got it and the 70B didn't | `python predict.py --qid mmlupro_5073` |
+| Neither right (26.0%) | 8B | Wrong, but cheap, which is the best possible here | 7.2% | "The maximum number of acute angles in a convex 10-gon..." Both probabilities are low (0.17, 0.33) | `python predict.py --qid mmlupro_262` |
+| Neither right | 70B | Wrong, and paid for the 70B anyway | 18.7% | "Find the characteristic of the ring Z_3 x 3Z." The probe thinks the 70B will get it (0.62) | `python predict.py --qid mmlupro_6984` |
+
+At this threshold the router sends 85% of questions to the 70B, since t is picked to stay within 3 points of always-70B's accuracy. The two big failure modes are paying for the 70B on questions the 8B already gets right (33.4%) and on questions neither model gets (18.7%). Telling "only the 70B gets it" apart from "neither gets it" is the hard part, which the report goes into. The web demo has the same breakdown for every router, rule, and threshold, and its "Route one question" section lets you pick random questions from each group.
+
+## Web demo
+
+https://llm-query-router.vercel.app replays the routers on the 1,703 test questions in the browser: the accuracy-vs-cost curve with a threshold slider, a UMAP map of the questions, and per-question routing. It is a static site in `web/` (`index.html`, `router.js` with the same routing and scoring as `router/common.py`, and `questions.json` with each router's saved test predictions). To run it locally, use `python -m http.server -d web 8000` and open http://localhost:8000 (opening `index.html` directly won't load the data). To redeploy, run `npx vercel --prod` from `web/`.
 
 ## Repository layout
 
@@ -41,6 +67,9 @@ router/                all the code (a Python package)
   finetune_encoder.py    fine-tuned DeBERTa-v3-base router (GPU)
   mlp_probe.py           MLP probe on a frozen representation
   linear_probe.py        linear probe on a frozen representation
+web/                   the web demo (static site, see above)
+report/                the final report (report.tex, report.pdf, figures/) and umap_figure.py
+slides/                the presentation slides
 notebooks/
   full_demo.ipynb        walkthrough of the final results
   pilot_demo.ipynb       the 400-question pilot (kept as a record, doesn't run anymore)
@@ -82,7 +111,7 @@ Run everything from the repo root. Every step's output is already in the repo (o
 | 3. Extra answers | `python -m router.resample`, then `--slim` | Asks both models 3 more times per question (temperature 0.7) to check label noise | `data/samples.csv` (full answers in `data/samples_*.jsonl`, not in git) |
 | 4. Results | `python results.py` | Scores every router the same way and prints all the tables | terminal, `results/figures/` |
 
-The API steps need a DeepInfra key (`DEEPINFRA_API_KEY`). `results.py` is the official scoring we use in the report. The outputs in `results/` use the same method, and `results.py` also adds the baselines, the kNN router, the cascade, and the label noise analysis.
+Only the API steps need a key: set it with `export DEEPINFRA_API_KEY=...` (or put it in `.env` and run `set -a; source .env; set +a`) before running them. Re-running them costs money and their outputs are already saved, so you don't need to. `results.py` is the official scoring we use in the report. The outputs in `results/` use the same method, and `results.py` also adds the baselines, the kNN router, the cascade, and the label noise analysis.
 
 ## Method
 
